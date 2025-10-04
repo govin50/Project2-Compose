@@ -1,0 +1,53 @@
+version: "3.9"
+
+services:
+  docker:
+    image: docker:27-dind
+    container_name: dind
+    privileged: true
+    networks: [jenkins]
+    environment:
+      - DOCKER_TLS_CERTDIR=/certs
+    volumes:
+      - docker-certs-ca:/certs/ca
+      - docker-certs-client:/certs/client
+      - docker-cache:/var/lib/docker
+    healthcheck:
+      test: ["CMD", "docker", "info"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+  jenkins:
+    image: jenkins/jenkins:lts-jdk17
+    container_name: jenkins
+    user: "root"
+    depends_on:
+      docker:
+        condition: service_healthy
+    networks: [jenkins]
+    ports:
+      - "8080:8080"
+      - "50000:50000"
+    environment:
+      - DOCKER_HOST=tcp://docker:2376
+      - DOCKER_CERT_PATH=/certs/client
+      - DOCKER_TLS_VERIFY=1
+      # bootstrap users (CHANGE THESE asap)
+      - JENKINS_USER=ci-user
+      - JENKINS_PASS=ChangeMe123!
+      - JENKINS_ADMIN=admin
+      - JENKINS_ADMIN_PASS=AdminChangeMe123!
+    volumes:
+      - jenkins-data:/var/jenkins_home
+      - docker-certs-client:/certs/client:ro
+      - ./jenkins_init:/usr/share/jenkins/ref
+
+networks:
+  jenkins: {}
+
+volumes:
+  jenkins-data:
+  docker-certs-ca:
+  docker-certs-client:
+  docker-cache:
